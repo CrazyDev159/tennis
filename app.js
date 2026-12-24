@@ -69,6 +69,7 @@ const tone = i => Math.abs(+(docs[i]?.c ?? Object.keys(docs).filter(k => k[0] ==
 const av = (i, f) => `<span class="av" ${f ? `data-f="${esc(i)}"` : ''} style="--c:${PAL[tone(i)]}" aria-hidden="true">${esc([...name(i)].slice(0, 2).join(''))}</span>`;
 const avs = t => `<span class="avs">${t.map(i => av(i)).join('')}</span>`;
 const status = () => net === 'off' ? 'אין חיבור, נשמר בטלפון' : net === 'wait' ? 'מתעדכן…' : 'מעודכן אצל כולם';
+const cup = (h, t) => `<div class="cup"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="au" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff3cf"/><stop offset=".45" stop-color="#e6c987"/><stop offset="1" stop-color="#a87b30"/></linearGradient></defs><g fill="none" stroke="url(#au)" stroke-width="6"><path d="M36 26H18c0 20 8 30 24 32M84 26h18c0 20-8 30-24 32"/></g><path fill="url(#au)" d="M32 14h56c0 34-6 54-22 60v14h12v8h8v10H34V96h8v-8h12V74C38 68 32 48 32 14z"/><path d="M42 22c1 20 4 32 11 40" stroke="#fff" stroke-opacity=".65" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="66" cy="38" r="12" fill="#dcf046"/><path d="M57 30q8 8 1 17M75 30q-8 8-1 17" stroke="#fff" stroke-width="2" fill="none"/></svg><h2>${h}</h2><p>${t}</p></div>`;
 const top = t => `<header class="scene"><div><h1>${t}</h1><p class="st">${status()}</p></div><p class="rally"></p></header>`;
 const bar = () => `<nav><div><button data-go="home" ${view.n === 'home' ? 'aria-current="page"' : ''}>משחקים</button><button class="add" data-do="new">משחק חדש</button><button data-go="rank" ${view.n === 'rank' ? 'aria-current="page"' : ''}>דירוג</button></div></nav>`;
 const line = (m, k, w) => `<div class="r ${w === k ? 'w' : ''}">${avs(k ? m.b : m.a)}<span class="n">${teamT(k ? m.b : m.a)}</span>${m.s.map(s => `<b class="${s[k] > s[1 - k] ? 's' : ''}">${+s[k]}</b>`).join('')}</div>`;
@@ -78,7 +79,7 @@ const S = {
   home() {
     const ms = matches(), live = ms.filter(m => m.live); let d = '';
     return top('טניס') + '<main class="list sheet">' + live.map(card).join('') + ms.filter(m => !m.live).map(m => (d !== m.d ? `<p class="day">${day(d = m.d)}</p>` : '') + card(m)).join('')
-      + (ms.length ? '' : '<p class="empty">עוד אין משחקים. לחצו על "משחק חדש", בחרו שחקנים, ואפשר לרשום תוך כדי או רק את התוצאה בסוף.</p>') + '</main>' + bar();
+      + (ms.length ? '' : cup('המגרש מחכה לכם', 'הקישו על הכדור, בחרו שחקנים ותתחילו לשחק. אפשר גם להזין רק את התוצאה בסוף.')) + '</main>' + bar();
   },
   rank() {
     const pairs = view.pairs, T = {}, min = pairs ? 2 : 3;
@@ -91,7 +92,7 @@ const S = {
     return `<header class="stage"><h1>דירוג</h1><div class="seg"><button data-pairs="" aria-pressed="${!pairs}">שחקנים</button><button data-pairs="1" aria-pressed="${!!pairs}">זוגות</button></div>${pod ? `<div class="pod">${pod}</div>` : ''}</header><main class="list sheet">`
       + main.slice(3).map((r, j) => row(r, j + 4)).join('') + (rest.length ? `<p class="day">פחות מ-${min} משחקים</p>${rest.map(r => row(r, '')).join('')}` : '')
       + (idle.length ? `<p class="day">עוד לא שיחקו</p><div class="pad chips">${idle.map(p => `<button class="chip" data-player="${esc(p.id)}">${av(p.id)}${esc(p.n)}</button>`).join('')}</div>` : '')
-      + (L.length ? '' : '<p class="empty">הדירוג יופיע אחרי המשחק הראשון שיסתיים.</p>')
+      + (L.length ? '' : cup('הגביע עוד פנוי', 'הדירוג יופיע אחרי המשחק הראשון שיסתיים.'))
       + '<div class="pad" style="padding-top:28px"><button class="b" data-do="invite" style="width:100%">שליחת הקישור לחברים</button></div></main>' + bar();
   },
   new() {
