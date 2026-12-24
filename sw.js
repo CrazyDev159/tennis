@@ -1,6 +1,6 @@
 /* Keeps the app on the phone so it opens without internet. */
-const C = 'tennis-2';
-self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'app.js', 'style.css', 'look.css', 'fx.js'])).then(() => self.skipWaiting())));
+const C = 'tennis-3';
+self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'app.js', 'style.css', 'look.css', 'fx.js', 'eve.js'])).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('tennis-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
