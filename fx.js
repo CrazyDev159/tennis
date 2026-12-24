@@ -76,14 +76,14 @@ function scene(c, q) {
   const grad = (y0, y1, ...s) => { const a = c.createLinearGradient(0, y0, 0, y1); s.forEach((k, i) => a.addColorStop(i / (s.length - 1), k)); return a; };
   const poly = (p, fill) => { c.beginPath(); p.forEach(v => c.lineTo(...v)); c.closePath(); c.fillStyle = fill; c.fill(); };
   const top = hz + f * 6.5 / 47;
-  c.fillStyle = grad(0, hz, '#0c2a5e', '#2d6fae', '#ffc38a'); c.fillRect(0, 0, W, H);
+  c.fillStyle = grad(0, hz, '#050f24', '#173f7c', '#d99a6c'); c.fillRect(0, 0, W, H);
   poly([[0, hz - 42], [W * .22, hz - 20], [W * .78, hz - 20], [W, hz - 42], [W, top + 2], [0, top + 2]], '#122a4f');
   const cols = ['#e8b48c', '#d6e0ee', '#e5484d', '#dcf046', '#5b86c4', '#0b8173'];
   for (let i = 0; i < W * 1.3; i++) { const x = Math.random() * W, e = Math.max(0, Math.abs(x / W - .5) - .28) / .22, y0 = hz - 16 - e * 22; c.globalAlpha = .35 + Math.random() * .5; c.fillStyle = cols[i % 6]; c.beginPath(); c.arc(x, y0 + Math.random() * (top - y0 - 7), 1.3, 0, 7); c.fill(); }
   c.globalAlpha = 1; c.fillStyle = '#0c1f3d'; c.fillRect(0, top - 5, W, 8);
   [.08, .4].forEach(k => { const x = W * k, y = hz - 64; c.fillStyle = '#0c1f3d'; c.fillRect(x - 2, y, 4, 60); c.fillRect(x - 17, y - 9, 34, 13); for (let i = 0; i < 4; i++) { c.fillStyle = '#fffbe0'; c.beginPath(); c.arc(x - 12 + i * 8, y - 2.5, 3, 0, 7); c.fill(); } const r = c.createRadialGradient(x, y, 2, x, y, 95); r.addColorStop(0, 'rgba(255,249,214,.65)'); r.addColorStop(1, 'rgba(255,249,214,0)'); c.fillStyle = r; c.fillRect(x - 95, y - 95, 190, 190); });
-  c.fillStyle = grad(top, H, '#1f6a4c', '#36906a'); c.fillRect(0, top, W, H - top);
-  poly([P(-X, 0), P(X, 0), P(X, L), P(-X, L)], grad(P(0, L)[1], P(0, 0)[1], '#215aa6', '#3f86dd'));
+  c.fillStyle = grad(top, H, '#0f3a35', '#236a58'); c.fillRect(0, top, W, H - top);
+  poly([P(-X, 0), P(X, 0), P(X, L), P(-X, L)], grad(P(0, L)[1], P(0, 0)[1], '#1b4c92', '#3778cf'));
   const glow = c.createRadialGradient(W / 2, P(0, 6)[1], 5, W / 2, P(0, 6)[1], W * .5); glow.addColorStop(0, 'rgba(255,255,255,.2)'); glow.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = glow; c.fillRect(0, top, W, H - top);
   const line = (x0, y0, x1, y1, w = .07) => x0 === x1 ? poly([P(x0 - w, y0), P(x0 + w, y0), P(x1 + w, y1), P(x1 - w, y1)], '#fff') : poly([P(x0, y0 - w), P(x1, y0 - w), P(x1, y0 + w), P(x0, y0 + w)], '#fff');
   [-X, X, -S1, S1].forEach(x => line(x, 0, x, L)); line(-X, 0, X, 0, .1); line(-X, L, X, L, .13); line(-S1, N - 6.4, S1, N - 6.4); line(-S1, N + 6.4, S1, N + 6.4, .1); line(0, N - 6.4, 0, N + 6.4);
