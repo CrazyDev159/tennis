@@ -9,19 +9,24 @@ const played = i => matches().filter(m => m.e === i && !m.live);
 const head = (t, b) => `<div style="display:flex;justify-content:space-between;align-items:center"><button class="back" data-do="back">${b}</button><h2>${t}</h2></div>`;
 
 // ---- rounds ----
+// Four on a court play doubles; two play singles. Three players share one court and take turns.
+const sides = g => g.length === 4 ? [g.slice(0, 2), g.slice(2)] : [[g[0]], [g[1]]];
+const fit = n => Math.max(1, Math.min(4, Math.floor(n / 4) + (n % 4 > 1)));
+const courts = (n, c) => { const r = []; while (r.length < c && n > 1) { r.push(n > 3 ? 4 : 2); n -= r.at(-1); } return r; };
+const sum = a => a.reduce((x, y) => x + y, 0);
 const count = e => { const n = e.p.map((_, i) => e.b?.[i] || 0); e.r.forEach(r => r.forEach(g => g.forEach(i => n[i]++))); return n; };
 // Whoever played least goes on first. Then the draw with the fewest repeated partners and opponents, and the closest teams.
 function next(e) {
-  const n = count(e), on = here(e), k = Math.min(e.c, Math.floor(on.length / 4)), P = {}, O = {}, last = e.p.map(() => -1), key = (a, b) => a < b ? a + ',' + b : b + ',' + a;
-  e.r.forEach((r, j) => r.forEach(([a, b, c, d]) => { [a, b, c, d].forEach(i => last[i] = j); [[a, b], [c, d]].forEach(x => P[key(...x)] = (P[key(...x)] || 0) + 1); [[a, c], [a, d], [b, c], [b, d]].forEach(x => O[key(...x)] = (O[key(...x)] || 0) + 1); }));
+  const n = count(e), on = here(e), K = courts(on.length, e.c), P = {}, O = {}, solo = e.p.map(() => 0), last = e.p.map(() => -1), key = (a, b) => a < b ? a + ',' + b : b + ',' + a;
+  e.r.forEach((r, j) => r.forEach(g => { const [A1, B1] = sides(g); g.forEach(i => { last[i] = j; if (g.length === 2) solo[i]++; }); if (A1[1] !== undefined) [A1, B1].forEach(x => P[key(...x)] = (P[key(...x)] || 0) + 1); A1.forEach(a => B1.forEach(b => O[key(a, b)] = (O[key(a, b)] || 0) + 1)); }));
   const W = {}; matches().filter(m => !m.live).forEach(m => { const w = winner(m); [m.a, m.b].forEach((t, s) => t.forEach(i => { const q = W[i] ??= [1, 2]; q[1]++; q[0] += w === s; })); });
   const skill = i => { const q = W[e.p[i]] || [1, 2]; return q[0] / q[1]; };
   const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const set = mix([...on]).sort((a, b) => n[a] - n[b] || last[a] - last[b]).slice(0, k * 4);
+  const set = mix([...on]).sort((a, b) => n[a] - n[b] || last[a] - last[b]).slice(0, sum(K));
   let best, low = Infinity;
   for (let t = 0; t < 2500; t++) {
-    mix(set); let cost = 0; const r = [];
-    for (let g = 0; g < k; g++) { const [a, b, c, d] = set.slice(g * 4, g * 4 + 4), p = (x, y) => (P[key(x, y)] || 0) ** 2 * 20, o = (x, y) => (O[key(x, y)] || 0) ** 2 * 4; cost += p(a, b) + p(c, d) + o(a, c) + o(a, d) + o(b, c) + o(b, d) + Math.abs(skill(a) + skill(b) - skill(c) - skill(d)) * 3; r.push([a, b, c, d]); }
+    mix(set); let cost = 0, at = 0; const r = [];
+    for (const q of K) { const g = set.slice(at, at += q), [x, y] = sides(g); if (q === 4) cost += [x, y].reduce((s, t) => s + (P[key(...t)] || 0) ** 2 * 20, 0); else cost += sum(g.map(i => solo[i] ** 2 * 6)); x.forEach(a => y.forEach(b => cost += (O[key(a, b)] || 0) ** 2 * 4)); cost += Math.abs(sum(x.map(skill)) - sum(y.map(skill))) * 3; r.push(g); }
     if (cost < low) { low = cost; best = r; }
   }
   return best;
@@ -35,13 +40,13 @@ const wins = n => n === 1 ? 'ניצחון אחד' : n ? n + ' ניצחונות' 
 
 // ---- screens ----
 S.eset = () => {
-  const v = A.view(), t = v.t, max = Math.max(1, Math.min(4, Math.floor(t.length / 4))), c = Math.min(v.c, max);
-  return `<main class="full pick">${head('מי הגיע?', 'ביטול')}<p class="big">${t.length ? t.length + ' שחקנים' : 'סמנו את מי שהגיע'}</p>
+  const v = A.view(), t = v.t, max = fit(t.length), c = Math.min(v.c, max), on = sum(courts(t.length, c)), off = t.length - on;
+  return `<main class="full pick">${head('מי הגיע?', 'ביטול')}<p class="big">${t.length === 1 ? 'שחקן אחד' : t.length ? t.length + ' שחקנים' : 'סמנו את מי שהגיע'}</p>
 <div class="chips">${players().map(p => `<button class="chip who1" data-do="eat" data-p="${esc(p.id)}" aria-pressed="${t.includes(p.id)}">${av(p.id)}${esc(p.n)}</button>`).join('')}</div>
 <form class="addp" data-form="guest"><input name="n" maxlength="24" autocomplete="off" placeholder="שם של שחקן חדש" aria-label="שם של שחקן חדש"><button class="b">הוספה</button></form>
 <div><p style="font-weight:700;margin-bottom:8px">כמה מגרשים?</p><div class="seg">${[1, 2, 3, 4].map(x => `<button data-do="ecourts" data-c="${x}" aria-pressed="${c === x}" ${x > max ? 'disabled' : ''}>${x}</button>`).join('')}</div></div>
-<div style="flex:1"></div><p class="hint">${t.length < 4 ? 'צריך לפחות 4 שחקנים' : `${c * 4} משחקים בכל סבב${t.length > c * 4 ? `, ${t.length - c * 4} נחים ומתחלפים` : ''}`}</p>
-<button class="b go" data-do="ego" ${t.length < 4 ? 'disabled' : ''}>${v.id ? 'שמירה' : 'מתחילים את הערב'}</button></main>`;
+<div style="flex:1"></div><p class="hint">${t.length < 2 ? 'צריך לפחות 2 שחקנים' : `${courts(t.length, c).map(q => q === 4 ? 'זוגות' : 'יחידים').join(', ')}${off === 1 ? '. אחד נח בכל סבב, ומתחלפים' : off ? `. ${off} נחים בכל סבב, ומתחלפים` : ''}`}</p>
+<button class="b go" data-do="ego" ${t.length < 2 ? 'disabled' : ''}>${v.id ? 'שמירה' : 'מתחילים את הערב'}</button></main>`;
 };
 S.eve = () => {
   const i = A.view().id, e = evening(i); if (!e) return `<main class="form"><button class="back" data-do="back">חזרה</button><p>הערב הזה נמחק.</p></main>`;
@@ -49,7 +54,7 @@ S.eve = () => {
   const free = !e.done && ms.every(r => r.every(m => m && !m.live)), lastNew = !e.done && ms.at(-1).every(m => !m);
   const pod = [1, 0, 2].filter(j => T[j]).map(j => `<button class="p${j + 1}" data-player="${esc(T[j].p)}">${av(T[j].p)}<span class="nm">${esc(name(T[j].p))}</span><span class="bl"><em>${T[j].w}</em><small>${T[j].w === 1 ? 'ניצחון' : 'ניצחונות'}</small></span></button>`).join('');
   const court = (g, j, c) => {
-    const m = ms[j][c], a = [e.p[g[0]], e.p[g[1]]], b = [e.p[g[2]], e.p[g[3]]];
+    const m = ms[j][c], [a, b] = sides(g).map(t => t.map(i => e.p[i]));
     if (m) return `<div class="ctn">מגרש ${c + 1}</div>` + card(m);
     return `<div class="ctn">מגרש ${c + 1}</div><div class="ct"><div class="vs"><span>${avs(a)}${teamT(a)}</span><i>נגד</i><span>${avs(b)}${teamT(b)}</span></div>${e.done ? '' : `<div class="row"><button class="b go" data-do="em" data-r="${j}" data-c="${c}" data-l="1">מתחילים</button><button class="b" data-do="em" data-r="${j}" data-c="${c}" data-l="0">רק תוצאה</button></div>`}</div>`;
   };
@@ -78,7 +83,7 @@ Object.assign(D, {
   eat(x) { const v = A.view(), t = v.t.includes(x.p) ? v.t.filter(p => p !== x.p) : [...v.t, x.p]; FX.pock(.35); swap({ ...v, t }); },
   ecourts(x) { swap({ ...A.view(), c: +x.c }); },
   ego() {
-    const v = A.view(), c = Math.min(v.c, Math.max(1, Math.floor(v.t.length / 4)));
+    const v = A.view(), c = Math.min(v.c, fit(v.t.length));
     if (!v.id) { const i = id('e'), e = { d: iso(new Date()), p: v.t, o: [], b: {}, c, r: [] }; e.r = [next(e)]; put(i, e); return go({ n: 'eve', id: i }, true); }
     const e = structuredClone(docs[v.id]), n = count(e), low = Math.min(...here(e).map(i => n[i])), was = here(e).map(i => e.p[i]);
     e.p.push(...v.t.filter(p => !e.p.includes(p))); e.o = e.p.map((p, i) => v.t.includes(p) ? -1 : i).filter(i => i >= 0); e.c = c;
@@ -86,11 +91,11 @@ Object.assign(D, {
     put(v.id, e); toast('עודכן. השינוי ייכנס בסבב הבא'); back();
   },
   ewho() { const i = A.view().id, e = docs[i]; go({ n: 'eset', id: i, t: here(e).map(x => e.p[x]), c: e.c }); },
-  enext() { const i = A.view().id, e = docs[i]; if (here(e).length < 4) return toast('צריך לפחות 4 שחקנים'); if (e.r.length > 30) return toast('הגעתם ל-31 סבבים. אפשר לפתוח ערב חדש'); upd(i, { r: [...e.r, next(e)] }); FX.pock(); draw(); scrollTo({ top: 0, behavior: 'smooth' }); },
+  enext() { const i = A.view().id, e = docs[i]; if (here(e).length < 2) return toast('צריך לפחות 2 שחקנים'); if (e.r.length > 30) return toast('הגעתם ל-31 סבבים. אפשר לפתוח ערב חדש'); upd(i, { r: [...e.r, next(e)] }); FX.pock(); draw(); scrollTo({ top: 0, behavior: 'smooth' }); },
   eshuffle() { const i = A.view().id, e = docs[i], r = e.r.slice(0, -1); upd(i, { r: [...r, next({ ...e, r })] }); FX.pock(); draw(); },
   em(x) {
     const i = A.view().id, e = docs[i], g = e.r[x.r][x.c], n = mid(i, x.r, x.c), was = docs[n]; if (was && !was.x) return go({ n: 'match', id: n });
-    const m = { d: e.d, a: [e.p[g[0]], e.p[g[1]]], b: [e.p[g[2]], e.p[g[3]]], s: [], live: x.l === '1', e: i };
+    const [a, b] = sides(g).map(t => t.map(i => e.p[i])), m = { d: e.d, a, b, s: [], live: x.l === '1', e: i };
     if (m.live) { put(n, m); go({ n: 'match', id: n }); } else go({ n: 'edit', nid: n, m: { ...m, s: [[0, 0]] } });
   },
   eend() { const i = A.view().id, w = table(i)[0]; upd(i, { done: true }); draw(); scrollTo(0, 0); FX.boom('אלוף הערב', name(w.p)); FX.burst(['#ecd6a2', '#dcf046', '#fff', '#b98d3e'], 150); },
