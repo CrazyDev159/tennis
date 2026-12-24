@@ -129,4 +129,4 @@ dt{color:var(--dim)}
 .formline .w{background:var(--foil)}
 .cols [aria-pressed=true]{box-shadow:0 0 0 3px var(--night),0 0 0 5px var(--gold)}
 .boom,#toast{background:var(--foil);color:var(--ink)}.boom{box-shadow:0 0 70px rgba(236,214,162,.5)}
-.list::after{content:"Made by Gal Volchek";display:block;direction:ltr;text-align:center;margin:30px auto 0;padding-top:14px;width:200px;border-top:1px solid var(--hair);font-size:14px;font-weight:600;letter-spacing:.04em;color:var(--gold)}
+.by{display:block;direction:ltr;text-align:center;margin:30px auto 0;padding-top:14px;width:200px;border-top:1px solid var(--hair);font-size:14px;font-weight:600;letter-spacing:.04em;color:var(--gold)}
