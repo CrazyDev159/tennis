@@ -143,6 +143,7 @@ let shown, tapAt;
 function draw() {
   app.innerHTML = okKey(key) ? S[view.n]() : top('טניס') + '<p class="empty sheet">צריך לפתוח את הקישור המלא שקיבלתם.</p>';
   FX.mount($('.scene'), $('.rally'));
+  if (docs.m_credit?.by) $('.list')?.insertAdjacentHTML('beforeend', `<p class="by">${esc(docs.m_credit.by)}</p>`);
   const m = view.n === 'match' && docs[view.id];
   if (m && !m.x) { const was = shown; shown = { id: view.id, s: m.s, live: m.live }; if (was?.id === view.id) moved(was, m); } else shown = null;
 }
