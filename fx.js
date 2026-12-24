@@ -1,7 +1,9 @@
 // Everything that moves: the court on the home screen, the flying ball, confetti and sound.
 window.FX = (() => {
-const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem('tennis.' + k); localStorage.setItem('tennis.' + k, v); } catch {} };
+// Phones and computers that ask for less motion start still; one tap on the court turns motion on.
+let calm = matchMedia('(prefers-reduced-motion:reduce)').matches && store('motion') !== '1';
+document.documentElement.classList.toggle('calm', calm);
 const make = (c, t) => { const e = document.createElement('div'); e.className = c; if (t) e.textContent = t; return e; };
 
 // ---- sound ----
@@ -66,7 +68,7 @@ const shoot = (toNear, x0, x1) => { ball = { n: toNear, x0, x1, t: 0, h: 1.6 + M
 const spot = t => { const b = ball, tb = .7, y = b.n ? L - (L + 1.2) * t : L * t - 1.2 * (1 - t), x = b.x0 + (b.x1 - b.x0) * t; let z; if (t < tb) { const u = t / tb; z = (1 - u) + 4 * b.h * u * (1 - u); } else { const v = (t - tb) / (1 - tb); z = 4 * .8 * v * (1 - v) + v; } return [x, y, Math.max(0, z)]; };
 function size() {
   const r = cv.parentNode.getBoundingClientRect(), q = Math.min(2, devicePixelRatio || 1); if (!r.width) return;
-  W = r.width; H = r.height; cv.width = W * q; cv.height = H * q; f = Math.min(330, W * .73); hz = H - 28 - f * .8;
+  W = r.width; H = r.height; cv.width = W * q; cv.height = H * q; f = Math.min(290, W * .73); hz = H - 28 - f * .8;
   back = document.createElement('canvas'); back.width = cv.width; back.height = cv.height; g.setTransform(q, 0, 0, q, 0, 0); scene(back.getContext('2d'), q);
 }
 function scene(c, q) {
@@ -126,18 +128,19 @@ function frame(now) {
 }
 function ret(x) { swing[0] = 1; shoot(false, ball.x1, Math.max(-4, Math.min(4, x))); }
 cv.addEventListener('pointerdown', e => {
-  if (calm || over > 0) return;
+  if (calm) { calm = false; store('motion', '1'); document.documentElement.classList.remove('calm'); tell('הקישו כדי לשחק'); last = performance.now(); raf ||= requestAnimationFrame(frame); return; }
+  if (over > 0) return;
   if (!play) { play = true; count = 0; speed = .85; tell('עכשיו אתם! מקישים כשהמחבט נדלק'); pock(.4); if (!ball.n) return; if (ball.t < .74) return; }
   if (ball.n && ball.t > .74) { count++; speed = Math.min(2, .85 + count * .05); const r = cv.getBoundingClientRect(); ret(((e.clientX - r.left) / W - .5) * 9); pock(.8); tell(count === 1 ? 'חבטה ראשונה!' : `${count} ברצף`); }
   else swing[0] = 1;
 });
 function mount(el, label) {
   if (!el) return; say = label; el.prepend(cv); clear(); if (!ball) shoot(false, 0, 2);
-  if (play && !over) tell(`${count} ברצף`); else if (!over) tell(calm ? '' : 'הקישו כדי לשחק');
+  if (play && !over) tell(`${count} ברצף`); else if (!over) tell(calm ? 'הקישו להפעלת אנימציות' : 'הקישו כדי לשחק');
   const r = el.getBoundingClientRect(); if (r.width !== W || r.height !== H) size(); say.style.top = hz - 10 + 'px';
   if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
 }
 addEventListener('resize', () => { if (cv.isConnected) { size(); raf ||= requestAnimationFrame(frame); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && cv.isConnected) raf ||= requestAnimationFrame(frame); });
-return { hit, burst, boom, clear, pop, flip, mount, pock, calm, get mute() { return mute; }, toggle() { mute = !mute; store('mute', mute ? '1' : '0'); pock(); } };
+return { hit, burst, boom, clear, pop, flip, mount, pock, get calm() { return calm; }, get mute() { return mute; }, toggle() { mute = !mute; store('mute', mute ? '1' : '0'); pock(); } };
 })();
