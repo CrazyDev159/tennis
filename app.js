@@ -15,6 +15,11 @@ if (okKey(key) && fromLink !== key) history.replaceState(null, '', '#' + key);
 let docs = get('docs', {}), out = get('out', {}), rev = get('rev', 0), net = 'wait', busy = false, timer;
 const id = k => k + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function put(i, d) { docs[i] = d; out[i] = d; set('docs', docs); set('out', out); clearTimeout(timer); timer = setTimeout(sync, 250); }
+async function api(body) {
+  const j = await (await fetch('https://script.google.com/macros/s/' + key + '/exec', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) })).json();
+  if (j.error) throw Error(j.error);
+  return j;
+}
 async function sync() {
   clearTimeout(timer);
   if (busy || !okKey(key)) return;
@@ -23,16 +28,16 @@ async function sync() {
   let changed = false;
   const was = net;
   try {
-    const r = await fetch('https://script.google.com/macros/s/' + key + '/exec', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ since: rev, put: sent }) });
-    const j = await r.json();
-    if (j.error) throw Error(j.error);
+    const code = get('code', ''), j = await api({ since: rev, put: sent, code });
+    set('lock', !!j.locked); if (code && !j.admin) localStorage.removeItem('tennis.code');
+    if (j.denied?.length) toast('רק המנהל יכול למחוק');
     sent.forEach(([i, d]) => { if (out[i] === d) delete out[i]; });
     j.docs.forEach(([i, d]) => { if (!out[i] && JSON.stringify(docs[i]) !== JSON.stringify(d)) { docs[i] = d; changed = true; } });
     rev = j.rev; net = 'ok';
     set('docs', docs); set('out', out); set('rev', rev);
   } catch { net = 'off'; }
   busy = false;
-  if ((changed || was !== net) && ['home', 'rank', 'match'].includes(view.n)) draw();
+  if ((changed || was !== net) && ['home', 'rank', 'match', 'eve'].includes(view.n)) draw();
   const live = matches().some(m => m.live);
   timer = setTimeout(sync, net === 'ok' && Object.keys(out).length ? 300 : document.hidden ? 60000 : live ? 5000 : 8000);
 }
@@ -78,8 +83,8 @@ const card = m => { const w = m.live ? -2 : winner(m); return `<button class="${
 const S = {
   home() {
     const ms = matches(), live = ms.filter(m => m.live); let d = '';
-    return top('טניס') + '<main class="list sheet">' + live.map(card).join('') + ms.filter(m => !m.live).map(m => (d !== m.d ? `<p class="day">${day(d = m.d)}</p>` : '') + card(m)).join('')
-      + (ms.length ? '' : cup('המגרש מחכה לכם', 'הקישו על הכדור, בחרו שחקנים ותתחילו לשחק. אפשר גם להזין רק את התוצאה בסוף.')) + '</main>' + bar();
+    return top('טניס') + '<main class="list sheet">' + (ms.length ? E.banner() : '') + live.map(card).join('') + ms.filter(m => !m.live).map(m => (d !== m.d ? `<div class="day dl"><span>${day(d = m.d)}</span>${E.link(m.d)}</div>` : '') + card(m)).join('')
+      + (ms.length ? '' : cup('המגרש מחכה לכם', 'הקישו על הכדור, בחרו שחקנים ותתחילו לשחק. אפשר גם להזין רק את התוצאה בסוף.') + E.banner()) + '</main>' + bar();
   },
   rank() {
     const pairs = view.pairs, T = {}, min = pairs ? 2 : 3;
@@ -93,7 +98,7 @@ const S = {
       + main.slice(3).map((r, j) => row(r, j + 4)).join('') + (rest.length ? `<p class="day">פחות מ-${min} משחקים</p>${rest.map(r => row(r, '')).join('')}` : '')
       + (idle.length ? `<p class="day">עוד לא שיחקו</p><div class="pad chips">${idle.map(p => `<button class="chip" data-player="${esc(p.id)}">${av(p.id)}${esc(p.n)}</button>`).join('')}</div>` : '')
       + (L.length ? '' : cup('הגביע עוד פנוי', 'הדירוג יופיע אחרי המשחק הראשון שיסתיים.'))
-      + '<div class="pad" style="padding-top:28px"><button class="b" data-do="invite" style="width:100%">שליחת הקישור לחברים</button></div></main>' + bar();
+      + '<div class="pad" style="padding-top:28px"><button class="b" data-do="invite" style="width:100%">שליחת הקישור לחברים</button><button class="b" data-do="adm" style="width:100%;margin-top:10px">ניהול ושחזור משחקים</button></div></main>' + bar();
   },
   new() {
     const n = view.size, t = view.t, full = t.filter(Boolean).length === n * 2;
@@ -115,7 +120,7 @@ const S = {
     return `<main class="full"><div style="display:flex;justify-content:space-between;align-items:center"><button class="back" data-do="back">חזרה</button><span style="font-weight:600">${m.live ? net === 'off' ? 'אין חיבור, נשמר בטלפון' : 'כולם רואים בלייב' : day(m.d)}</span>${snd}</div>
 <div class="court ${m.a.length === 2 ? 'd' : ''}">${half(0)}<div class="net">${m.s.length ? sets : '<small>הקישו על הצד שלקח את המשחקון</small>'}</div>${half(1)}</div>
 ${m.live ? `<div class="row"><button class="b" data-do="undo" ${undo[view.id]?.length ? '' : 'disabled'}>ביטול הקשה</button><button class="b" data-do="edit">תיקון</button><button class="b go" data-do="end" ${m.s.length ? '' : 'disabled'}>סיום</button></div>`
-  : '<div class="row"><button class="b" data-do="edit">תיקון</button><button class="b" data-do="share">שיתוף</button><button class="b go" data-do="again">משחק חוזר</button></div>'}</main>`;
+  : '<div class="row"><button class="b" data-do="edit">תיקון</button><button class="b" data-do="share">שיתוף</button>' + (m.e && docs[m.e] ? `<button class="b go" data-do="eopen" data-i="${esc(m.e)}">לערב</button>` : '<button class="b go" data-do="again">משחק חוזר</button>') + '</div>'}</main>`;
   },
   edit() {
     const m = view.m, nums = (j, k) => { const v = m.s[j][k]; return `<div class="who">${avs(k ? m.b : m.a)}${teamT(k ? m.b : m.a)}</div><div class="nums">${[0, 1, 2, 3, 4, 5, 6, 7].map(x => `<button data-num="${j},${k},${x}" aria-pressed="${v === x}">${x}</button>`).join('')}<button data-num="${j},${k},+" aria-pressed="${v > 7}" aria-label="8 ומעלה">${v > 7 ? +v : '8+'}</button></div>`; };
@@ -123,7 +128,7 @@ ${m.live ? `<div class="row"><button class="b" data-do="undo" ${undo[view.id]?.l
 ${m.s.map((s, j) => `<section class="set"><div><b>סט ${j + 1}</b>${m.s.length > 1 ? `<button class="bad" data-rmset="${j}">הסרת הסט</button>` : ''}</div>${nums(j, 0)}${nums(j, 1)}</section>`).join('')}
 ${m.s.length < 5 ? '<button class="b" data-do="addset">עוד סט</button>' : ''}
 <label>תאריך<input type="date" name="d" value="${esc(m.d)}" max="${iso(new Date())}"></label>
-<button class="b go" data-do="save">שמירת התוצאה</button>${view.id ? `<button class="bad" data-do="del">${view.sure ? 'בטוח? המשחק יימחק אצל כולם' : 'מחיקת המשחק'}</button>` : ''}</main>`;
+<button class="b go" data-do="save">שמירת התוצאה</button>${!view.id ? '' : E.may() ? `<button class="bad" data-do="del">${view.sure ? 'בטוח? המשחק יימחק אצל כולם' : 'מחיקת המשחק'}</button>` : '<button class="bad" data-do="adm">רק המנהל יכול למחוק. לכניסת מנהל</button>'}</main>`;
   },
   player() {
     const i = view.id, ms = matches().filter(m => !m.live && [...m.a, ...m.b].includes(i)), P = {}, O = {}; let wins = 0;
@@ -135,7 +140,7 @@ ${m.s.length < 5 ? '<button class="b" data-do="addset">עוד סט</button>' : '
 <h1>${esc(name(i))}</h1><p>${ms.length ? `${wins} ניצחונות מתוך ${ms.length}` : 'עוד בלי משחקים'}</p>${last.length ? `<div class="formline" aria-label="המשחקים האחרונים, החדש ראשון">${last.map(x => `<i class="${x === 'נ' ? 'w' : ''}">${x}</i>`).join('')}</div>` : ''}</div>
 <dl>${p ? `<div><dt>הכי הרבה ניצחונות ביחד עם</dt><dd>${esc(name(p.q))}, ${p.w} מתוך ${p.n}</dd></div>` : ''}${o ? `<div><dt>הכי הרבה הפסדים מול</dt><dd>${esc(name(o.q))}, ${o.w} מתוך ${o.n}</dd></div>` : ''}</dl>
 <div class="cols" role="group" aria-label="צבע">${PAL.map((c, j) => `<button data-color="${j}" style="--c:${c}" aria-label="צבע ${j + 1}" aria-pressed="${tone(i) === j}"></button>`).join('')}</div>
-<form data-form="rename" class="addp"><input name="n" maxlength="24" value="${esc(name(i))}" aria-label="שם"><button class="b">שינוי שם</button></form>${used ? '' : '<button class="bad" data-do="delp">מחיקת השחקן</button>'}
+<form data-form="rename" class="addp"><input name="n" maxlength="24" value="${esc(name(i))}" aria-label="שם"><button class="b">שינוי שם</button></form>${used || !E.may() ? '' : '<button class="bad" data-do="delp">מחיקת השחקן</button>'}
 <div style="margin-inline:-20px">${ms.slice(0, 20).map(card).join('')}</div></main>`;
   }
 };
@@ -153,7 +158,7 @@ function moved(was, m) {
   if (m.live && k !== undefined) {
     const h = $(`[data-game="${k}"]`), a = h.getBoundingClientRect(), b = $(`[data-game="${1 - k}"]`).getBoundingClientRect();
     FX.hit({ x: b.x + b.width / 2, y: b.y + b.height / 2 }, tapAt || { x: a.x + a.width * .7, y: a.y + a.height * .6 }); FX.pop(h.querySelector('em'));
-    if (done(m.s.at(-1))) setTimeout(() => { FX.boom('סט!', team(t)); FX.burst([...t.map(i => PAL[tone(i)]), '#dcf046', '#fff']); }, 420);
+    if (done(m.s.at(-1))) setTimeout(() => { if (view.n !== 'match') return; FX.boom('סט!', team(t)); FX.burst([...t.map(i => PAL[tone(i)]), '#dcf046', '#fff']); }, 420);
   }
   if (was.live && !m.live) { const w = winner(m), t = w ? m.b : m.a; if (w < 0) FX.boom('תיקו', 'משחק צמוד'); else { FX.boom('ניצחון!', team(t)); FX.burst([...t.map(i => PAL[tone(i)]), '#dcf046', '#fff'], 150); } }
   tapAt = null;
@@ -177,17 +182,18 @@ const D = {
   save() {
     const m = structuredClone(view.m); m.s = m.s.filter(s => s[0] || s[1]);
     if (!m.s.length) return toast('בחרו כמה משחקונים לקח כל צד');
-    const i = view.id || id('m'); put(i, m); delete undo[i];
-    if (view.id) back(); else go({ n: 'match', id: i }, true);
+    const i = view.id || view.nid || id('m'); put(i, m); delete undo[i];
+    if (view.id || view.nid) back(); else go({ n: 'match', id: i }, true);
   },
-  del() { if (!view.sure) return swap({ ...view, sure: 1 }); put(view.id, { x: 1 }); toast('המשחק נמחק'); go({ n: 'home' }, true); },
-  delp() { put(view.id, { x: 1 }); back(); },
+  del() { if (!view.sure) return swap({ ...view, sure: 1 }); save(view.id, { x: 1 }); toast('המשחק נמחק. אפשר לשחזר אותו במסך הניהול'); go({ n: 'home' }, true); },
+  delp() { save(view.id, { x: 1 }); back(); },
   again() { const m = docs[view.id]; go(fresh([...m.a, ...m.b])); },
   share() { const m = docs[view.id], w = winner(m), f = w === 1; share(`${w < 0 ? team(m.a) + ' סיימו בתיקו עם ' + team(m.b) : (f ? team(m.b) : team(m.a)) + ' ניצחו את ' + (f ? team(m.a) : team(m.b))}\n${m.s.map(s => f ? s[1] + ':' + s[0] : s[0] + ':' + s[1]).join(', ')}`); }
 };
+const E = Eve({ S, D, docs, esc, get, set, av, avs, team, teamT, name, players, matches, winner, put, id, iso, day, go, swap, draw, back, share, toast, bar, card, api, view: () => view });
 app.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const x = b.dataset;
-  if (x.do) D[x.do]();
+  if (x.do) D[x.do](x);
   else if (x.go) go({ n: x.go }, view.n !== 'home');
   else if (x.match) go({ n: 'match', id: x.match });
   else if (x.player) go({ n: 'player', id: x.player });
@@ -227,6 +233,7 @@ function pick(p) {
 app.addEventListener('change', e => { if (e.target.name === 'd' && e.target.value) swap({ ...view, m: { ...view.m, d: e.target.value } }); });
 app.addEventListener('submit', e => {
   e.preventDefault(); const n = e.target.n.value.trim(), kind = e.target.dataset.form; if (!n) return;
+  if (E.forms[kind]) return E.forms[kind](n);
   if (players().some(p => p.n === n && p.id !== view.id)) return toast('כבר יש שחקן בשם הזה');
   if (kind === 'rename') { save(view.id, { n }); draw(); return toast('השם שונה'); }
   const i = id('p'); put(i, { n }); view.t.includes(null) ? pick(i) : draw();
