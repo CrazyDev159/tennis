@@ -87,4 +87,4 @@ nav .add::before,nav .add::after{content:"";position:absolute;width:80px;height:
 .formline{display:flex;gap:7px;justify-content:center;margin-top:14px}.formline i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 15px Assistant,Arial;background:rgba(12,31,61,.4)}.formline .w{background:var(--ball);color:var(--ink)}
 .cols{display:flex;gap:10px;flex-wrap:wrap}.cols button{width:46px;height:46px;border-radius:50%;background:var(--c)}.cols [aria-pressed=true]{box-shadow:0 0 0 3px var(--page),0 0 0 6px var(--ink)}
 #toast{border-radius:16px;transform:translateY(20px);transition:transform .3s var(--spring)}#toast.on{transform:none}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.boom{transform:rotate(-4deg)}}
+.calm *,.calm *::before,.calm *::after{animation:none!important;transition:none!important}.calm .boom{transform:rotate(-4deg)}
